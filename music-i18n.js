@@ -863,6 +863,19 @@
     ['Als Playlist speichern', 'Save as playlist', 'Liste olarak kaydet', 'Guardar como lista', 'Enregistrer comme playlist', 'Сохранить как плейлист'],
     ['Schon in deinen Playlists', 'Already in your playlists', 'Zaten listelerinde', 'Ya está en tus listas', 'Déjà dans tes playlists', 'Уже в твоих плейлистах'],
     ['„{n}“ gespeichert', '“{n}” saved', '“{n}” kaydedildi', '“{n}” guardada', '« {n} » enregistrée', '«{n}» сохранён'],
+    // 2.6 sync
+    ['PC ⇄ iPhone', 'PC ⇄ iPhone', 'PC ⇄ iPhone', 'PC ⇄ iPhone', 'PC ⇄ iPhone', 'ПК ⇄ iPhone'],
+    ['Lieblingssongs, Playlists, dein Geschmack und der Look auf allen Geräten gleich – über einen privaten Speicher in deinem GitHub-Konto (nur du siehst ihn).', 'Liked songs, playlists, your taste and the look the same on all devices – through private storage in your GitHub account (only you can see it).', 'Beğenilenler, listeler, zevkin ve görünüm tüm cihazlarda aynı – GitHub hesabındaki gizli bir alan üzerinden (yalnızca sen görürsün).', 'Favoritas, listas, tu gusto y el aspecto iguales en todos los dispositivos, mediante un espacio privado en tu cuenta de GitHub (solo tú lo ves).', 'Titres aimés, playlists, tes goûts et le look identiques partout – via un espace privé de ton compte GitHub (toi seul le vois).', 'Любимое, плейлисты, вкус и вид одинаковы на всех устройствах – через личное хранилище в GitHub (видишь только ты).'],
+    ['„Schlüssel holen“ öffnet GitHub – dort ganz unten „Generate token“ (nur das Häkchen „gist“ ist gesetzt).', '“Get key” opens GitHub – at the bottom “Generate token” (only “gist” is ticked).', '“Anahtarı al” GitHub’ı açar – en altta “Generate token” (yalnızca “gist” işaretli).', '“Obtener clave” abre GitHub: abajo “Generate token” (solo “gist” marcado).', '« Obtenir la clé » ouvre GitHub – tout en bas « Generate token » (seul « gist » coché).', '«Получить ключ» открывает GitHub – внизу «Generate token» (отмечен только «gist»).'],
+    ['Den Schlüssel (ghp_…) kopieren und hier einfügen – am PC und am iPhone.', 'Copy the key (ghp_…) and paste it here – on the PC and on the iPhone.', 'Anahtarı (ghp_…) kopyala ve buraya yapıştır – PC’de ve iPhone’da.', 'Copia la clave (ghp_…) y pégala aquí, en el PC y en el iPhone.', 'Copie la clé (ghp_…) et colle-la ici – sur le PC et sur l’iPhone.', 'Скопируй ключ (ghp_…) и вставь сюда – на ПК и на iPhone.'],
+    ['GitHub-Schlüssel', 'GitHub key', 'GitHub anahtarı', 'Clave de GitHub', 'Clé GitHub', 'Ключ GitHub'],
+    ['Jetzt abgleichen', 'Sync now', 'Şimdi eşitle', 'Sincronizar ahora', 'Synchroniser', 'Синхронизировать'],
+    ['PC steuern', 'Control the PC', 'PC’yi kontrol et', 'Controlar el PC', 'Piloter le PC', 'Управлять ПК'],
+    ['Abgeglichen', 'Synced', 'Eşitlendi', 'Sincronizado', 'Synchronisé', 'Синхронизировано'],
+    ['Abgleich ging nicht', 'Sync failed', 'Eşitleme olmadı', 'La sincronización falló', 'Échec de la synchro', 'Синхронизация не удалась'],
+    ['Zuletzt abgeglichen: {d}', 'Last synced: {d}', 'Son eşitleme: {d}', 'Última sincronización: {d}', 'Dernière synchro : {d}', 'Последняя синхронизация: {d}'],
+    ['Der GitHub-Schlüssel stimmt nicht.', 'The GitHub key is wrong.', 'GitHub anahtarı yanlış.', 'La clave de GitHub no es correcta.', 'La clé GitHub est fausse.', 'Ключ GitHub неверный.'],
+    ['Am PC unter Extras die Handy-Fernbedienung einschalten und einmal abgleichen.', 'On the PC, switch on the phone remote under Extras and sync once.', 'PC’de Ekstralar altında telefon kumandasını aç ve bir kez eşitle.', 'En el PC, activa el mando del móvil en Extras y sincroniza una vez.', 'Sur le PC, active la télécommande sous Extras et synchronise une fois.', 'На ПК включи пульт в «Дополнительно» и синхронизируй один раз.'],
   ];
   const own = typeof location !== 'undefined' && location.hash === '#musicapp';  // B Music's window
   for (const [k, ...v] of R) {

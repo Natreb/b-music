@@ -124,7 +124,12 @@ const BertoMusic = (() => {
   let files = [], folders = [];
   const undo = [], redo = [];
   let saveT = 0;
-  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => mu('saveLib', { lib: JSON.stringify(lib) }).catch(() => {}), 350); };
+  let syncT = 0;
+  const sync = { busy: false, dirty: false, etag: '', last: 0, err: '' };
+  const persist = () => {
+    clearTimeout(saveT); saveT = setTimeout(() => mu('saveLib', { lib: JSON.stringify(lib) }).catch(() => {}), 350);
+    if (lib.settings.ghToken) { sync.dirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 15000); }  // a change goes to the other devices ~15 s later
+  };
   const merge = (l) => {
     const m = { ...JSON.parse(JSON.stringify(DEF)), ...l };
     m.settings = { ...DEF.settings, ...(l.settings || {}) };
@@ -267,6 +272,7 @@ const BertoMusic = (() => {
     fxApply();
     bgfxStart();
     if (APP.web) spWebReturn();  // the phone: back from Spotify's sign-in page (after the library has loaded)
+    if (lib.settings.ghToken) setTimeout(() => syncNow(), 1500);  // PC ⇄ iPhone
     ytApi().catch(() => {});  // YouTube's player is ready before the first song
     await rescan();
   }
@@ -389,6 +395,8 @@ const BertoMusic = (() => {
     $('.bm-tabs', root).innerHTML = [['home', 'Start', 'home'], ['search', 'Suchen', 'search'], ['songs', 'Bibliothek', 'library'], ['likes', 'Lieblingssongs', 'heart']]
       .map(([k, l, ic]) => `<button class="bm-tab${cur.view === k ? ' on' : ''}" data-go="${k}"><span class="bm-ic">${IC[ic]}</span><small>${esc(T(l))}</small></button>`).join('')
       + `<button class="bm-tab" data-act="drawer"><span class="bm-ic">${IC.queue}</span><small>${esc(T('Playlists'))}</small></button>`;
+    const plh = $('.bm-plhead', root);
+    if (plh && APP.web && lib.syncPcRemote && !$('.bm-pcbtn', root)) plh.insertAdjacentHTML('beforebegin', `<button class="bm-navbtn bm-pcbtn" data-act="pcremote"><span class="bm-ic">${IC.radio}</span><span>${esc(T('PC steuern'))}</span></button>`);
     $('.bm-nav', root).innerHTML = navOrder().map((k) => `<button class="bm-navbtn${cur.view === k ? ' on' : ''}" data-go="${k}" data-key="${k}"><span class="bm-ic">${IC[NAV[k][1]]}</span><span>${esc(T(NAV[k][0]))}</span></button>`).join('');
     $('.bm-pls', root).innerHTML = lib.playlists.map((p) => `<button class="bm-plbtn${cur.view === 'playlist' && cur.arg === p.id ? ' on' : ''}" data-go="playlist" data-id="${p.id}" data-key="${p.id}">
       <span class="bm-plart" style="--h:${hue(p.name)}">${p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(p.items.map(byUrl).filter(Boolean), 2)}</span><span class="bm-pltx"><b>${esc(p.name)}</b><small>${esc(T('Playlist'))} · ${p.items.length} ${esc(T('Songs'))}</small></span><span class="bm-plplay" data-act="playview" data-go="playlist" data-id="${p.id}" title="${esc(T('Abspielen'))}">${IC.play}</span></button>`).join('')
@@ -1446,6 +1454,7 @@ const BertoMusic = (() => {
     else if (stab === 'extras') { extrasInto(v, sec, sw); recogRgbInto(sec, sw); }
     else if (stab === 'general') {
       const az = sec('', `<div class="bm-azcta"><span class="bm-ai">${IC.spark}</span><div><b>Analyze</b><small>${esc(T('Hol deine Playlists und Lieblingssongs von Spotify, Apple Music, YouTube Music, Deezer und allen anderen – gleiche Songs, gleiche Reihenfolge.'))}</small></div><button class="bm-btn acc" data-stab="analyze">Analyze</button></div>`);
+      syncCard(sec);
       az.addEventListener('click', (e) => { if (e.target.closest('[data-stab]')) { e.stopPropagation(); stab = 'analyze'; route('settings', null, true); } });
       const off = lib.settings.navOff || [];
       const navSec = sec(T('Seitenleiste'), `<p class="bm-hint">${esc(T('Start, Bibliothek, Lieblingssongs und Einstellungen sind immer da. Alles andere kannst du ausblenden.'))}</p>
@@ -1787,6 +1796,124 @@ const BertoMusic = (() => {
       } catch (err) { say(err.message === 'nokey' ? T('Kein YouTube-Schlüssel') : err.message); }
       busy = false;
     });
+  }
+
+  // ---- PC ⇄ iPhone: one private GitHub Gist holds his library; every device merges it with its own (3-way, with the
+  // state of the last sync as the base: what one side deleted stays deleted, what one side added comes over)
+  const LOOK_KEYS = ['theme', 'wall', 'dim', 'blur', 'accent', 'accentSet', 'cBg', 'cText', 'cAcc', 'glass', 'uiBlur', 'glow', 'radius', 'tglow', 'tglowAmt', 'tglowCol', 'tglowHeads', 'font', 'motion', 'compact',
+    'viz', 'vizStyle', 'vizAmt', 'vizGrad', 'coverTheme', 'fxFly', 'fxTilt', 'fxPulse', 'fxEdge', 'bigFog', 'bgFx', 'bgFxSpeed', 'bgFxAmount', 'bgFxSize', 'bgFxAlpha', 'bgFxBeat', 'bgFxAcc', 'soundMode', 'smartShuffle', 'sbSkip', 'userName'];
+  const ghTok = () => (lib.settings.ghToken || '').trim();
+  const plHash = (p) => `${p.name}|${p.cover ? p.cover.length : 0}|${p.items.join(',')}`;
+  const lookOf = () => Object.fromEntries(LOOK_KEYS.filter((k) => k in lib.settings).map((k) => [k, lib.settings[k]]));
+  async function gh(path, opt = {}) {
+    const r = await fetch(`https://api.github.com${path}`, { ...opt, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${ghTok()}`, ...(opt.headers || {}) } });
+    if (r.status === 401) throw new Error(T('Der GitHub-Schlüssel stimmt nicht.'));
+    return r;
+  }
+  async function syncPayload() {
+    const urls = new Set([...lib.likes, ...lib.playlists.flatMap((p) => p.items)]);
+    const saved = {};
+    for (const u of urls) if (lib.saved[u]) saved[u] = lib.saved[u];
+    let pcRemote = '';
+    if (!APP.web && lib.settings.remoteOn) { try { pcRemote = (await mu('remote', { on: true })).url || ''; } catch { /* off */ } }
+    return { v: 1, at: Date.now(), from: APP.web ? 'iphone' : 'pc', likes: lib.likes, follow: lib.follow,
+      playlists: lib.playlists.map(({ id, name, items, cover, desc, src, sp }) => ({ id, name, items, cover, desc, src, sp })), saved,
+      profile: lib.profile, ev: (lib.ev || []).slice(-4000), plays: lib.stats.plays || {}, look: lookOf(), pcRemote: pcRemote || (lib.syncPcRemote || '') };
+  }
+  function merge3(base, mine, theirs) {  // lists of strings
+    const b = new Set(base || []), m = new Set(mine), t = new Set(theirs || []);
+    const out = [...mine];
+    for (const x of theirs || []) if (!m.has(x) && !b.has(x)) out.push(x);  // new over there
+    return out.filter((x) => !(b.has(x) && (!m.has(x) || !t.has(x))));    // deleted on either side
+  }
+  function applyRemote(R) {
+    const B = lib.syncBase || {};
+    lib.likes = merge3(B.likes, lib.likes, R.likes);
+    lib.follow = merge3(B.follow, lib.follow, R.follow);
+    for (const [u, x] of Object.entries(R.saved || {})) if (!lib.saved[u]) lib.saved[u] = x;
+    // playlists: by id; the side that changed it since the last sync wins (both changed: this device)
+    const bh = B.plh || {}, rmap = new Map((R.playlists || []).map((p) => [p.id, p]));
+    const ids = merge3(B.pl, lib.playlists.map((p) => p.id), (R.playlists || []).map((p) => p.id));
+    const lmap = new Map(lib.playlists.map((p) => [p.id, p]));
+    lib.playlists = ids.map((id) => {
+      const l = lmap.get(id), r = rmap.get(id);
+      if (!l) return { ...r };
+      if (!r) return l;
+      return plHash(l) === bh[id] && plHash(r) !== bh[id] ? { ...l, ...r } : l;
+    });
+    if (R.profile && (!lib.profile || (R.profile.at || 0) > (lib.profile.at || 0))) lib.profile = R.profile;
+    const seen = new Set((lib.ev || []).map((e) => `${e.t}|${e.u}|${e.k}`));
+    lib.ev = [...(lib.ev || []), ...(R.ev || []).filter((e) => !seen.has(`${e.t}|${e.u}|${e.k}`))].sort((a, b) => a.t - b.t).slice(-4000);
+    for (const [u, n] of Object.entries(R.plays || {})) lib.stats.plays[u] = Math.max(lib.stats.plays[u] || 0, n);
+    if (R.look && JSON.stringify(lookOf()) === (B.look || '')) Object.assign(lib.settings, R.look);  // only if the look here did not change
+    if (R.pcRemote && R.from === 'pc') lib.syncPcRemote = R.pcRemote;
+  }
+  function rememberBase() {
+    lib.syncBase = { likes: [...lib.likes], follow: [...lib.follow], pl: lib.playlists.map((p) => p.id), plh: Object.fromEntries(lib.playlists.map((p) => [p.id, plHash(p)])), look: JSON.stringify(lookOf()) };
+  }
+  async function syncNow(manual = false) {
+    if (!ghTok() || sync.busy) return;
+    sync.busy = true; sync.err = '';
+    try {
+      let id = lib.settings.ghGist || '';
+      if (!id) {  // the first time: find the gist (made by the other device) or make it
+        const r = await gh('/gists?per_page=100');
+        const g = (await r.json()).find((x) => x.description === 'B Music Sync' && x.files && x.files['bmusic.json']);
+        if (g) id = g.id;
+      }
+      let R = null, changed = true;
+      if (id) {
+        const r = await gh(`/gists/${id}`, { headers: sync.etag && !manual ? { 'If-None-Match': sync.etag } : {} });
+        if (r.status === 304) changed = false;
+        else if (r.ok) {
+          sync.etag = r.headers.get('ETag') || '';
+          const f = (await r.json()).files['bmusic.json'];
+          R = JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content);
+        } else if (r.status === 404) id = '';
+      }
+      if (R && changed) { applyRemote(R); mixCache = null; profCache = null; lib.meta.cand = null; }
+      const P = await syncPayload();
+      const same = (x) => JSON.stringify({ ...x, at: 0, from: '' });  // only send when something really differs (no PC ⇄ iPhone ping-pong)
+      const key = same(P);
+      if (!id || key !== (R ? same(R) : sync.sent)) {
+        const body = JSON.stringify({ description: 'B Music Sync', public: false, files: { 'bmusic.json': { content: JSON.stringify(P) } } });
+        const r = await gh(id ? `/gists/${id}` : '/gists', { method: id ? 'PATCH' : 'POST', body, headers: { 'Content-Type': 'application/json' } });
+        if (!r.ok) throw new Error(`GitHub ${r.status}`);
+        const g = await r.json();
+        id = g.id; sync.etag = '';
+      }
+      sync.sent = key;
+      lib.settings.ghGist = id;
+      rememberBase();
+      sync.dirty = false; sync.last = Date.now();
+      lib.syncAt = sync.last;
+      mu('saveLib', { lib: JSON.stringify(lib) }).catch(() => {});
+      if (R && changed) { applySettings(); renderSide(); if (['home', 'likes', 'playlist', 'songs'].includes(cur.view)) route(cur.view, cur.arg, true); }
+      if (manual) toast(T('Abgeglichen'));
+    } catch (e) { sync.err = e.message; if (manual) toast(`${T('Abgleich ging nicht')}: ${e.message}`); }
+    sync.busy = false;
+    const st = root && $('.bm-syncstat', root); if (st) st.textContent = syncText();
+  }
+  const syncText = () => (sync.err ? `${T('Fehler')}: ${sync.err}` : lib.syncAt ? T('Zuletzt abgeglichen: {d}', { d: new Date(lib.syncAt).toLocaleString() }) : '');
+  setInterval(() => { if (ghTok() && !document.hidden) syncNow(); }, 90000);  // every 1½ min (unchanged = a tiny "nothing new" answer)
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sync.dirty) syncNow(); else if (!document.hidden) syncNow(); });
+  function syncCard(sec) {
+    const box = sec(T('PC ⇄ iPhone'), `<p class="bm-hint">${esc(T('Lieblingssongs, Playlists, dein Geschmack und der Look auf allen Geräten gleich – über einen privaten Speicher in deinem GitHub-Konto (nur du siehst ihn).'))}</p>
+      ${ghTok() ? '' : `<ol class="bm-steps"><li>${esc(T('„Schlüssel holen“ öffnet GitHub – dort ganz unten „Generate token“ (nur das Häkchen „gist“ ist gesetzt).'))}</li><li>${esc(T('Den Schlüssel (ghp_…) kopieren und hier einfügen – am PC und am iPhone.'))}</li></ol>`}
+      <label class="bm-sw"><span><b>${esc(T('GitHub-Schlüssel'))}</b></span><input class="bm-keyin" type="password" data-set="ghToken" value="${esc(lib.settings.ghToken || '')}" placeholder="ghp_…"></label>
+      <div class="bm-row"><button class="bm-btn acc" data-sy="now">${esc(T('Jetzt abgleichen'))}</button><button class="bm-btn" data-sy="tok">${esc(T('Schlüssel holen'))}</button>${APP.web && lib.syncPcRemote ? `<button class="bm-btn" data-sy="pc">${IC.radio}<span>${esc(T('PC steuern'))}</span></button>` : ''}</div>
+      <p class="bm-hint bm-syncstat">${esc(syncText())}</p>`);
+    box.addEventListener('change', (e) => { if (e.target.dataset.set === 'ghToken') setTimeout(() => syncNow(true), 300); });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sy]'); if (!b) return; e.stopPropagation();
+      if (b.dataset.sy === 'tok') host('openExternal', { url: 'https://github.com/settings/tokens/new?scopes=gist&description=B%20Music%20Sync' }).catch(() => {});
+      else if (b.dataset.sy === 'pc') openPcRemote();
+      else syncNow(true);
+    });
+  }
+  function openPcRemote() {  // the phone remote the PC serves (same WLAN, PC on, "Handy-Fernbedienung" on)
+    if (!lib.syncPcRemote) { toast(T('Am PC unter Extras die Handy-Fernbedienung einschalten und einmal abgleichen.')); return; }
+    window.open(lib.syncPcRemote, '_blank');
   }
   function spotifyCard(sec) {
     const c = lib.sp && lib.sp.counts;
@@ -4410,6 +4537,7 @@ const BertoMusic = (() => {
       else if (act === 'closewin') mu('closeWin').catch(() => {});
       else if (act === 'minimize') mu('minimize').catch(() => {});
       else if (act === 'drawer') root.classList.toggle('bm-drawer');
+      else if (act === 'pcremote') { root.classList.remove('bm-drawer'); openPcRemote(); }
       else if (act === 'btnoff') host('spotify', { args: 'button', on: false }).then(() => toast(T('Knopf ausgeblendet – unten rechts „In den Knopf“ holt ihn zurück'))).catch(() => {});
       else if (act === 'lookknopf') { openLook(); setTimeout(() => { const k = $('.bm-look [data-sec="knopf"]', root); if (k) k.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 350); }
       else if (act === 'bwalls') openWalls();
