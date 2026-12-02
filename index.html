@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="B Music">
+<meta name="theme-color" content="#0a0915">
+<title>B Music</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="music.css">
+<link rel="stylesheet" href="mobile.css">
+<script>if (location.hash !== '#musicapp') history.replaceState(null, '', location.pathname + location.search + '#musicapp');</script>
+</head>
+<body>
+<script src="i18n.js"></script>
+<script src="music-i18n.js"></script>
+<script src="webkeys.js"></script>
+<script src="webshim.js"></script>
+<script src="music.js"></script>
+<script>
+  (function () {
+    const want = store.get('bm.lang', 'auto');
+    const l = want && want !== 'auto' ? want : (navigator.language || 'de').slice(0, 2);
+    if (I18N[l] || l === 'de') LANG = l;
+    document.documentElement.lang = LANG;
+    BertoMusic.start();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  })();
+</script>
+</body>
+</html>

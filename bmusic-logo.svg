@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>B Music</title>
+<style>.bm-sm{display:none}@media (max-width:40px){.bm-lg{display:none}.bm-sm{display:inline}}</style>
+<defs>
+<linearGradient id="bm-tile" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#241450"/><stop offset="1" stop-color="#0a071a"/></linearGradient>
+<radialGradient id="bm-amb" cx="32.96" cy="31.75" r="25.6" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#56228b" stop-opacity="1"/><stop offset="0.2" stop-color="#56228b" stop-opacity="0.88"/><stop offset="0.4" stop-color="#56228b" stop-opacity="0.59"/><stop offset="0.6" stop-color="#56228b" stop-opacity="0.26"/><stop offset="0.8" stop-color="#56228b" stop-opacity="0.05"/><stop offset="1" stop-color="#56228b" stop-opacity="0"/></radialGradient>
+<linearGradient id="bm-edge" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#beaaff" stop-opacity=".3"/><stop offset=".5" stop-color="#beaaff" stop-opacity=".075"/><stop offset="1" stop-color="#beaaff" stop-opacity="0"/></linearGradient>
+<linearGradient id="bm-ink" x1="0" y1="0" x2="515.82" y2="555.61" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#925cff"/><stop offset="0.52" stop-color="#db34c4"/><stop offset="1" stop-color="#ff528c"/></linearGradient>
+<linearGradient id="bm-lift" x1="0" y1="0" x2="0" y2="600" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="bm-wave" x1="0" y1="0" x2="0" y2="600" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#40ecc8"/><stop offset="1" stop-color="#12b296"/></linearGradient>
+<filter id="bm-bloom" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.5"/></filter>
+<path id="bm-b" fill-rule="evenodd" d="M46 0H264A140 140 0 0 1 325.22 265.9A168 168 0 0 1 300 600H46A46 46 0 0 1 0 554V46A46 46 0 0 1 46 0ZM160 104H264A36 36 0 0 1 264 176H160ZM180.92 344.83L312.92 419.83A14 14 0 0 1 312.92 444.17L180.92 519.17A14 14 0 0 1 160 507L160 357A14 14 0 0 1 180.92 344.83Z"/>
+<path id="bm-w1" d="M386.29 21.91A170 170 0 0 1 389.05 255.16A198 198 0 0 1 442.43 569.54A20 20 0 0 0 471.2 597.33A238 238 0 0 0 446.29 244.27A210 210 0 0 0 415.06 -5.88A20 20 0 0 0 386.29 21.91Z"/>
+<path id="bm-w2" d="M461.4 -3.42A244 244 0 0 1 488.4 235.81A272 272 0 0 1 520.05 591.88A17 17 0 0 0 547.56 611.86A306 306 0 0 0 527.81 227.7A278 278 0 0 0 488.91 -23.4A17 17 0 0 0 461.4 -3.42Z"/>
+<mask id="bm-rim" maskUnits="userSpaceOnUse" x="-50" y="-50" width="568" height="700"><use href="#bm-b" fill="#fff"/><use href="#bm-b" fill="#000" transform="translate(0 7)"/></mask>
+<path id="bm-b-s" fill-rule="evenodd" d="M46 0H264A140 140 0 0 1 325.22 265.9A168 168 0 0 1 300 600H46A46 46 0 0 1 0 554V46A46 46 0 0 1 46 0ZM166.67 104H264A36 36 0 0 1 264 176H166.67ZM184.1 346.86L316.1 421.86A11.67 11.67 0 0 1 316.1 442.14L184.1 517.14A11.67 11.67 0 0 1 166.67 507L166.67 357A11.67 11.67 0 0 1 184.1 346.86Z"/>
+<path id="bm-w-s1" d="M394.68 13.8A181.67 181.67 0 0 1 407.19 251.8A209.67 209.67 0 0 1 450.82 577.65A25 25 0 0 0 486.79 612.38A259.67 259.67 0 0 0 473.53 238.83A231.67 231.67 0 0 0 430.65 -20.93A25 25 0 0 0 394.68 13.8Z"/>
+</defs>
+<rect width="64" height="64" rx="14.72" fill="url(#bm-tile)"/>
+<circle cx="32.96" cy="31.75" r="25.6" fill="url(#bm-amb)"/>
+<g class="bm-lg">
+<g filter="url(#bm-bloom)" opacity=".55"><g transform="matrix(0.0625 0 0 0.0625 14.0259 13.3645)"><use href="#bm-b" fill="#d63cc8"/><use href="#bm-w1" fill="#1ec8aa"/><use href="#bm-w2" fill="#1ec8aa" fill-opacity="0.8"/></g></g>
+<g transform="matrix(0.0625 0 0 0.0625 14.0259 13.3645)"><use href="#bm-b" fill="url(#bm-ink)"/><use href="#bm-b" fill="url(#bm-lift)"/><use href="#bm-b" fill="#fff" fill-opacity=".45" mask="url(#bm-rim)"/><use href="#bm-w1" fill="url(#bm-wave)"/><use href="#bm-w2" fill="url(#bm-wave)" fill-opacity="0.8"/></g>
+</g>
+<g class="bm-sm">
+<g filter="url(#bm-bloom)" opacity=".35"><g transform="matrix(0.06 0 0 0.06 16 14)"><use href="#bm-b-s" fill="#d63cc8"/><use href="#bm-w-s1" fill="#1ec8aa"/></g></g>
+<g transform="matrix(0.06 0 0 0.06 16 14)"><use href="#bm-b-s" fill="url(#bm-ink)"/><use href="#bm-b-s" fill="url(#bm-lift)"/><use href="#bm-w-s1" fill="url(#bm-wave)"/></g>
+</g>
+<rect x="0.09" y="0.09" width="63.82" height="63.82" rx="14.63" fill="none" stroke="url(#bm-edge)" stroke-width="0.18"/>
+</svg>
