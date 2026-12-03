@@ -42,7 +42,14 @@ const bmAudio = (() => {
     if (!x || !('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: x.title || '', artist: x.artist || '', artwork: x.art ? [{ src: x.art, sizes: '512x512' }] : [] });
   };
-  const start = () => { const x = cur(); if (!x) return; a.src = x.url; a.play().catch(() => {}); meta(); };
+  let blob = '';
+  const start = async () => {
+    const x = cur(); if (!x) return;
+    let src = x.url;
+    try { const r = await (await caches.open('bm-offline')).match(x.url); if (r) { if (blob) URL.revokeObjectURL(blob); blob = src = URL.createObjectURL(await r.blob()); } } catch { /* no offline copy */ }
+    if (cur() !== x) return;
+    a.src = src; a.play().catch(() => {}); meta();
+  };
   const step = (d) => {
     if (!q.length) return false;
     let n = shuffle && q.length > 1 ? Math.floor(Math.random() * q.length) : i + d;
@@ -111,6 +118,16 @@ async function host(cmd, data = {}) {
     case 'imgdata': return { src: data.url };
     case 'bands': return { b: new Array(24).fill(0) };
     case 'ytplayable': return { ok: true, status: 200 };
+    case 'offlineList': try { return { urls: (await (await caches.open('bm-offline')).keys()).map((r) => r.url) }; } catch { return { urls: [] }; }
+    case 'offline': {  // keeps a plain sound file (Internet Archive, free music) on the phone
+      const c = await caches.open('bm-offline');
+      if (!data.on) { await c.delete(data.url); return { ok: true }; }
+      const r = await fetch(data.url, { mode: 'cors' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await c.put(data.url, r);
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* fine */ }
+      return { ok: true };
+    }
     case 'ytsearch': case 'recognize': case 'spAuth': throw new Error('web');  // the page uses its web way for these
     default: return { ok: true };
   }

@@ -111,12 +111,12 @@ const BertoMusic = (() => {
   };
   const FONTS = ['Segoe UI', 'Bahnschrift', 'Segoe UI Variable Display', 'Trebuchet MS', 'Georgia', 'Consolas', 'Impact', 'Comic Sans MS'];
   const DEF = { v: 3, names: {}, artists: {}, playlists: [], likes: [], recent: [], hidden: [], deleted: [], added: {}, covers: {},
-    saved: {}, stations: [], searches: [], navOrder: null, follow: [], lastPlayed: {}, ytmap: {}, ytbad: {}, ytalt: {}, ytcache: {}, ytuse: { day: '', units: 0 }, ev: [], rechist: {}, profile: null,
+    saved: {}, stations: [], searches: [], navOrder: null, follow: [], lastPlayed: {}, ytmap: {}, ytbad: {}, ytalt: {}, ytcache: {}, ytuse: { day: '', units: 0 }, ev: [], rechist: {}, profile: null, songEq: {},
     meta: { artists: {}, songs: {}, recs: null },
     stats: { plays: {}, secs: {}, days: {}, wk: {} },
     settings: { theme: 'wall', wall: true, dim: 45, blur: 0, rate: 1, skip: 10, accent: '#8b5cf6', accentSet: false, motion: true, sort: 'az', sortDir: 1, compact: false,
       cBg: '#101018', cText: '#ffffff', cAcc: '#8b5cf6', glass: 46, uiBlur: 22, glow: 60, radius: 16, volume: 0.9, repeat: 'off', shuffle: false,
-      barAlways: false, bgFx: 'off', bgFxSpeed: 100, bgFxAmount: 100, bgFxSize: 100, bgFxAlpha: 85, bgFxBeat: true, bgFxAcc: false, coverTheme: true, fxFly: true, fxTilt: true, fxPulse: true, fxEdge: false, bigFog: true, soundMode: 'normal', norm: true, sbSkip: true, altSources: true, smartShuffle: true, djVoice: false, smtc: true, lyrOverlay: false, tbLook: true, tbMin: true, tbBtnOff: true, ytFree: true, viz: true, vizStyle: 'bars', vizAmt: 100, vizGrad: true, autoCovers: true, autoInfo: true, autoLyrics: true, bgLyrics: true, lyricSize: 26, importDir: '', ytKey: '', userName: '', autoHide: false, ytVideo: false, autoRadio: true, eqOn: false, eqG: [0, 0, 0, 0, 0], eqPre: 'flat', recW: {},
+      barAlways: false, bgFx: 'off', bgFxSpeed: 100, bgFxAmount: 100, bgFxSize: 100, bgFxAlpha: 85, bgFxBeat: true, bgFxAcc: false, coverTheme: true, fxFly: true, fxTilt: true, fxPulse: true, fxEdge: false, bigFog: true, soundMode: 'normal', norm: true, sbSkip: true, altSources: true, smartShuffle: true, djVoice: false, smtc: true, lyrOverlay: false, tbLook: true, tbMin: true, tbBtnOff: true, ytFree: true, viz: true, vizStyle: 'bars', vizAmt: 100, vizGrad: true, autoCovers: true, autoInfo: true, autoLyrics: true, bgLyrics: true, lyricSize: 26, importDir: '', ytKey: '', userName: '', autoHide: false, ytVideo: false, autoRadio: true, eqOn: false, eqG: [0, 0, 0, 0, 0], eqPre: 'flat', genreEq: true, bigVideo: 'bg', recW: {},
       fx: { recs: true, radio: true, karaoke: true, wrapped: true, eq: true, spotify: true, remote: true, beat: true, dj: true, discord: true, recognize: true, rgb: true },
       party: false, remoteOn: false, beatOn: false, beatAmt: 0.6, xfade: 0, discordId: '', acoustidKey: '', rgbOn: false,
       tglow: true, tglowAmt: 45, tglowCol: '', tglowHeads: false, font: 'Segoe UI' } };
@@ -125,6 +125,7 @@ const BertoMusic = (() => {
   const undo = [], redo = [];
   let saveT = 0;
   let syncT = 0;
+  let eqAuto = null;  // the equalizer this song gets from its genre (or what he remembered for it)
   const sync = { busy: false, dirty: false, etag: '', last: 0, err: '' };
   const persist = () => {
     clearTimeout(saveT); saveT = setTimeout(() => mu('saveLib', { lib: JSON.stringify(lib) }).catch(() => {}), 350);
@@ -273,6 +274,7 @@ const BertoMusic = (() => {
     bgfxStart();
     if (APP.web) spWebReturn();  // the phone: back from Spotify's sign-in page (after the library has loaded)
     if (lib.settings.ghToken) setTimeout(() => syncNow(), 1500);  // PC ⇄ iPhone
+    if (APP.web) { swipeInit(); offLoad(); }
     ytApi().catch(() => {});  // YouTube's player is ready before the first song
     await rescan();
   }
@@ -399,7 +401,7 @@ const BertoMusic = (() => {
     if (plh && APP.web && lib.syncPcRemote && !$('.bm-pcbtn', root)) plh.insertAdjacentHTML('beforebegin', `<button class="bm-navbtn bm-pcbtn" data-act="pcremote"><span class="bm-ic">${IC.radio}</span><span>${esc(T('PC steuern'))}</span></button>`);
     $('.bm-nav', root).innerHTML = navOrder().map((k) => `<button class="bm-navbtn${cur.view === k ? ' on' : ''}" data-go="${k}" data-key="${k}"><span class="bm-ic">${IC[NAV[k][1]]}</span><span>${esc(T(NAV[k][0]))}</span></button>`).join('');
     $('.bm-pls', root).innerHTML = lib.playlists.map((p) => `<button class="bm-plbtn${cur.view === 'playlist' && cur.arg === p.id ? ' on' : ''}" data-go="playlist" data-id="${p.id}" data-key="${p.id}">
-      <span class="bm-plart" style="--h:${hue(p.name)}">${p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(p.items.map(byUrl).filter(Boolean), 2)}</span><span class="bm-pltx"><b>${esc(p.name)}</b><small>${esc(T('Playlist'))} · ${p.items.length} ${esc(T('Songs'))}</small></span><span class="bm-plplay" data-act="playview" data-go="playlist" data-id="${p.id}" title="${esc(T('Abspielen'))}">${IC.play}</span></button>`).join('')
+      <span class="bm-plart" style="--h:${hue(p.name)}">${p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(plItems(p), 2)}</span><span class="bm-pltx"><b>${esc(p.name)}</b><small>${esc(T('Playlist'))} · ${p.items.length} ${esc(T('Songs'))}</small></span><span class="bm-plplay" data-act="playview" data-go="playlist" data-id="${p.id}" title="${esc(T('Abspielen'))}">${IC.play}</span></button>`).join('')
       || `<p class="bm-hint">${esc(T('Noch keine Playlist – „＋“ macht eine.'))}</p>`;
     sortable($('.bm-nav', root), '.bm-navbtn', (keys) => { lib.navOrder = keys; persist(); });
     sortable($('.bm-pls', root), '.bm-plbtn', (keys) => { lib.playlists.sort((a, b) => keys.indexOf(a.id) - keys.indexOf(b.id)); persist(); });
@@ -680,7 +682,7 @@ const BertoMusic = (() => {
     const drawQuick = () => {
       const t = [];
       if (lib.likes.length) t.push({ go: 'likes', name: T('Lieblingssongs'), art: `<span class="bm-qheart">${IC.heart}</span>` });
-      lib.playlists.slice(0, 5).forEach((p) => t.push({ go: 'playlist', id: p.id, name: p.name, art: p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(p.items.map(byUrl).filter(Boolean)) || `<i style="--h:${hue(p.name)}"></i>` }));
+      lib.playlists.slice(0, 5).forEach((p) => t.push({ go: 'playlist', id: p.id, name: p.name, art: p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(plItems(p)) || `<i style="--h:${hue(p.name)}"></i>` }));
       for (const m of allMixes()) { if (t.length >= 8) break; t.push({ go: 'mix', id: m.id, name: m.name, art: m.img ? `<img src="${esc(m.img)}" alt="">` : coverCollage(m.songs) || `<i style="--h:${hue(m.name)}"></i>` }); }
       quick.innerHTML = t.slice(0, 8).map((x) => `<button class="bm-qtile" data-go="${x.go}"${x.id ? ` data-id="${esc(x.id)}"` : ''}><span class="bm-qart">${x.art}</span><b>${esc(x.name)}</b><span class="bm-tileplay" data-act="playview" data-go="${x.go}"${x.id ? ` data-id="${esc(x.id)}"` : ''}>${IC.play}</span></button>`).join('');
     };
@@ -1132,7 +1134,7 @@ const BertoMusic = (() => {
     tb._draw = draw;
     draw();
   }
-  function viewSongs(v) { header(v, T('Bibliothek'), `${libSongs().length} ${T('Songs')} · ${T('Zieh Dateien ins Fenster, um sie hinzuzufügen')}`).append(playButtons('songs')); listView(v, libSongs, { from: 'songs' }); }
+  function viewSongs(v) { header(v, T('Bibliothek'), `${libSongs().length} ${T('Songs')} · ${T('Zieh Dateien ins Fenster, um sie hinzuzufügen')}`).append(playButtons('songs'), cleanBtn()); listView(v, libSongs, { from: 'songs' }); }
   function viewLikes(v) { header(v, T('Lieblingssongs'), `${lib.likes.length} ${T('Songs')} · ${T('Herz gedrückt halten (1 s) = Lieblingssong')}`, 'likes').append(playButtons('likes')); listView(v, () => lib.likes.map(byUrl).filter(Boolean), { from: 'likes' }); }
   function viewNamedList(v, which) {  // lists that now live in the settings (recent / new / most played)
     const def = { recent: ['Zuletzt gespielt', () => lib.recent.map(byUrl).filter(Boolean)], new: ['Neu hinzugefügt', () => sorted(allSongs(), 'new', 1).slice(0, 300)],
@@ -1143,8 +1145,8 @@ const BertoMusic = (() => {
   function viewPlaylist(v, id) {
     const p = lib.playlists.find((x) => x.id === id);
     if (!p) { viewHome(v); return; }
-    const items = () => p.items.map(byUrl).filter(Boolean);
-    const h = header(v, p.name, `${T('Playlist')} · ${p.items.length} ${T('Songs')} · ${fmt(items().reduce((a, x) => a + (x.dur || 0), 0))}${p.desc ? ` · ${p.desc}` : ''}`, 'pl');
+    const items = () => plItems(p);
+    const h = header(v, p.name, `${p.rules ? T('Automatisch') : T('Playlist')} · ${items().length} ${T('Songs')} · ${fmt(items().reduce((a, x) => a + (x.dur || 0), 0))}${p.desc ? ` · ${p.desc}` : ''}`, 'pl');
     h.style.setProperty('--h', hue(p.name));
     h.insertAdjacentHTML('afterbegin', `<span class="bm-headart">${p.cover ? `<img src="${esc(p.cover)}" alt="">` : coverCollage(items())}</span>`);
     const h1 = $('h1', h);
@@ -1153,8 +1155,9 @@ const BertoMusic = (() => {
     h1.addEventListener('click', () => renamePlaylist(p));
     const pb = playButtons('playlist', id);
     pb.insertAdjacentHTML('beforeend', `<button class="bm-iconbtn" data-act="plmenu" data-id="${id}" title="${esc(T('Mehr'))}">⋯</button>`);
+    if (p.rules) pb.insertAdjacentHTML('beforeend', `<button class="bm-btn sm" data-act="plrules" data-id="${id}">${IC.spark}<span>${esc(T('Regeln'))}</span></button>`);
     h.append(pb);
-    listView(v, items, { from: 'playlist', pl: p, importTo: p.id, reorder: true });
+    listView(v, items, p.rules ? { from: 'playlist' } : { from: 'playlist', pl: p, importTo: p.id, reorder: true });
   }
 
   // ---- the song list: click = select (Ctrl / Shift for several), double click = play, right click = menu,
@@ -1455,6 +1458,7 @@ const BertoMusic = (() => {
     else if (stab === 'general') {
       const az = sec('', `<div class="bm-azcta"><span class="bm-ai">${IC.spark}</span><div><b>Analyze</b><small>${esc(T('Hol deine Playlists und Lieblingssongs von Spotify, Apple Music, YouTube Music, Deezer und allen anderen – gleiche Songs, gleiche Reihenfolge.'))}</small></div><button class="bm-btn acc" data-stab="analyze">Analyze</button></div>`);
       syncCard(sec);
+      cleanupCard(sec);
       az.addEventListener('click', (e) => { if (e.target.closest('[data-stab]')) { e.stopPropagation(); stab = 'analyze'; route('settings', null, true); } });
       const off = lib.settings.navOff || [];
       const navSec = sec(T('Seitenleiste'), `<p class="bm-hint">${esc(T('Start, Bibliothek, Lieblingssongs und Einstellungen sind immer da. Alles andere kannst du ausblenden.'))}</p>
@@ -1801,9 +1805,9 @@ const BertoMusic = (() => {
   // ---- PC ⇄ iPhone: one private GitHub Gist holds his library; every device merges it with its own (3-way, with the
   // state of the last sync as the base: what one side deleted stays deleted, what one side added comes over)
   const LOOK_KEYS = ['theme', 'wall', 'dim', 'blur', 'accent', 'accentSet', 'cBg', 'cText', 'cAcc', 'glass', 'uiBlur', 'glow', 'radius', 'tglow', 'tglowAmt', 'tglowCol', 'tglowHeads', 'font', 'motion', 'compact',
-    'viz', 'vizStyle', 'vizAmt', 'vizGrad', 'coverTheme', 'fxFly', 'fxTilt', 'fxPulse', 'fxEdge', 'bigFog', 'bgFx', 'bgFxSpeed', 'bgFxAmount', 'bgFxSize', 'bgFxAlpha', 'bgFxBeat', 'bgFxAcc', 'soundMode', 'smartShuffle', 'sbSkip', 'userName'];
+    'viz', 'vizStyle', 'vizAmt', 'vizGrad', 'coverTheme', 'fxFly', 'fxTilt', 'fxPulse', 'fxEdge', 'bigFog', 'bigVideo', 'bgFx', 'bgFxSpeed', 'bgFxAmount', 'bgFxSize', 'bgFxAlpha', 'bgFxBeat', 'bgFxAcc', 'soundMode', 'smartShuffle', 'sbSkip', 'userName'];
   const ghTok = () => (lib.settings.ghToken || '').trim();
-  const plHash = (p) => `${p.name}|${p.cover ? p.cover.length : 0}|${p.items.join(',')}`;
+  const plHash = (p) => `${p.name}|${p.cover ? p.cover.length : 0}|${p.items.join(',')}|${p.rules ? JSON.stringify(p.rules) : ''}`;
   const lookOf = () => Object.fromEntries(LOOK_KEYS.filter((k) => k in lib.settings).map((k) => [k, lib.settings[k]]));
   async function gh(path, opt = {}) {
     const r = await fetch(`https://api.github.com${path}`, { ...opt, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${ghTok()}`, ...(opt.headers || {}) } });
@@ -1817,7 +1821,7 @@ const BertoMusic = (() => {
     let pcRemote = '';
     if (!APP.web && lib.settings.remoteOn) { try { pcRemote = (await mu('remote', { on: true })).url || ''; } catch { /* off */ } }
     return { v: 1, at: Date.now(), from: APP.web ? 'iphone' : 'pc', likes: lib.likes, follow: lib.follow,
-      playlists: lib.playlists.map(({ id, name, items, cover, desc, src, sp }) => ({ id, name, items, cover, desc, src, sp })), saved,
+      playlists: lib.playlists.map(({ id, name, items, cover, desc, src, sp, rules }) => ({ id, name, items, cover, desc, src, sp, rules })), saved,
       profile: lib.profile, ev: (lib.ev || []).slice(-4000), plays: lib.stats.plays || {}, look: lookOf(), pcRemote: pcRemote || (lib.syncPcRemote || '') };
   }
   function merge3(base, mine, theirs) {  // lists of strings
@@ -1914,6 +1918,242 @@ const BertoMusic = (() => {
   function openPcRemote() {  // the phone remote the PC serves (same WLAN, PC on, "Handy-Fernbedienung" on)
     if (!lib.syncPcRemote) { toast(T('Am PC unter Extras die Handy-Fernbedienung einschalten und einmal abgleichen.')); return; }
     window.open(lib.syncPcRemote, '_blank');
+  }
+
+  // ---- 2.6: automatic playlists – rules instead of a fixed list, always up to date --------------------------
+  const plItems = (p) => (p.rules ? ruleSongs(p.rules) : p.items.map(byUrl).filter(Boolean));
+  function ruleSongs(r) {
+    const now = Date.now(), day = 864e5;
+    let pool = r.src === 'likes' ? lib.likes.map(byUrl).filter(Boolean) : r.src === 'lib' ? libSongs() : r.src === 'files' ? allSongs().filter((x) => isFile(x.url)) : allSongs();
+    const arts = String(r.artist || '').split(',').map(norm).filter(Boolean), words = String(r.title || '').split(',').map(norm).filter(Boolean);
+    pool = pool.filter((x) => !x.live && (!arts.length || arts.some((a) => norm(x.artist).includes(a))) && (!words.length || words.some((w) => norm(x.title).includes(w)))
+      && (lib.stats.plays[x.url] || 0) >= (+r.minPlays || 0) && (!+r.days || now - (lib.added[x.url] || 0) < r.days * day)
+      && (!+r.unplayed || now - (lib.lastPlayed[x.url] || 0) > r.unplayed * day));
+    const seed = new Date().toDateString();
+    const hs = (u) => { let h = 7; for (const c of seed + u) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
+    const by = { plays: (a, b) => (lib.stats.plays[b.url] || 0) - (lib.stats.plays[a.url] || 0), new: (a, b) => (lib.added[b.url] || 0) - (lib.added[a.url] || 0),
+      old: (a, b) => (lib.lastPlayed[a.url] || 0) - (lib.lastPlayed[b.url] || 0), az: (a, b) => a.title.localeCompare(b.title), mix: (a, b) => hs(a.url) - hs(b.url) }[r.sort] || ((a, b) => (lib.stats.plays[b.url] || 0) - (lib.stats.plays[a.url] || 0));
+    return pool.sort(by).slice(0, Math.max(1, +r.limit || 100));
+  }
+  const RULE_PRE = [['Meistgehört', { src: 'all', minPlays: 1, sort: 'plays', limit: 50 }], ['Neu diesen Monat', { src: 'all', days: 30, sort: 'new', limit: 100 }],
+    ['Lange nicht gehört', { src: 'likes', unplayed: 30, sort: 'old', limit: 50 }], ['Täglich neu gemischt', { src: 'likes', sort: 'mix', limit: 40 }]];
+  function ruleDialog(p) {
+    const r = { src: 'all', artist: '', title: '', minPlays: 0, days: 0, unplayed: 0, sort: 'plays', limit: 50, ...((p && p.rules) || {}) };
+    const d = el('div', 'bm-dialog');
+    const opt = (k, list) => `<select class="bm-sort" data-r="${k}">${list.map(([v, l]) => `<option value="${v}"${String(r[k]) === v ? ' selected' : ''}>${esc(T(l))}</option>`).join('')}</select>`;
+    const num = (k, max) => `<input class="bm-keyin bm-rnum" type="number" inputmode="numeric" min="0" max="${max}" data-r="${k}" value="${+r[k] || 0}">`;
+    const txt = (k, ph) => `<input class="bm-keyin" type="text" data-r="${k}" value="${esc(r[k] || '')}" placeholder="${esc(ph)}">`;
+    const line = (label, sub, ctl) => `<label class="bm-sw"><span><b>${esc(T(label))}</b>${sub ? `<small>${esc(T(sub))}</small>` : ''}</span>${ctl}</label>`;
+    d.innerHTML = `<div class="bm-card bm-rules"><h3>${esc(T(p ? 'Regeln ändern' : 'Automatische Playlist'))}</h3>
+      <p class="bm-hint">${esc(T('Füllt sich von selbst mit allen Songs, die zu den Regeln passen – immer aktuell.'))}</p>
+      ${p ? '' : `<div class="bm-moods">${RULE_PRE.map(([l], i) => `<button class="bm-chip2" data-rp="${i}">${esc(T(l))}</button>`).join('')}</div>`}
+      ${line('Name', '', `<input class="bm-keyin" type="text" data-r="name" value="${esc(p ? p.name : T('Automatische Playlist'))}">`)}
+      ${line('Songs aus', '', opt('src', [['all', 'Allen Songs'], ['likes', 'Lieblingssongs'], ['lib', 'Bibliothek'], ['files', 'Deinen Dateien']]))}
+      ${line('Künstler', 'Mehrere mit Komma – leer = alle', txt('artist', 'Drake, Apache 207'))}
+      ${line('Titel enthält', 'Mehrere mit Komma – leer = alle', txt('title', 'remix, live'))}
+      ${line('Mindestens so oft gehört', '', num('minPlays', 9999))}
+      ${line('Neu in den letzten … Tagen', '0 = egal', num('days', 3650))}
+      ${line('Nicht gehört seit … Tagen', '0 = egal', num('unplayed', 3650))}
+      ${line('Reihenfolge', '', opt('sort', [['plays', 'Meistgehört zuerst'], ['new', 'Neueste zuerst'], ['old', 'Am längsten nicht gehört'], ['mix', 'Jeden Tag neu gemischt'], ['az', 'A–Z']]))}
+      ${line('Höchstens so viele Songs', '', num('limit', 5000))}
+      <p class="bm-hint bm-rcount"></p>
+      <div class="bm-row end"><button class="bm-btn" data-x="0">${esc(T('Abbrechen'))}</button><button class="bm-btn acc" data-x="1">${esc(T(p ? 'Speichern' : 'Erstellen'))}</button></div></div>`;
+    root.append(d);
+    const read = () => { const o = {}; $$('[data-r]', d).forEach((i) => { o[i.dataset.r] = i.type === 'number' ? Math.max(0, +i.value || 0) : i.value.trim(); }); return o; };
+    const count = () => { const o = read(); $('.bm-rcount', d).textContent = T('{n} Songs passen gerade', { n: ruleSongs(o).length }); };
+    const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 180); };
+    d.addEventListener('input', count);
+    d.addEventListener('change', count);
+    d.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    d.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target === d) { close(); return; }
+      const pr = e.target.closest('[data-rp]');
+      if (pr) { const [l, v] = RULE_PRE[+pr.dataset.rp]; const all = { src: 'all', artist: '', title: '', minPlays: 0, days: 0, unplayed: 0, sort: 'plays', limit: 50, ...v }; $$('[data-r]', d).forEach((i) => { i.value = i.dataset.r === 'name' ? T(l) : all[i.dataset.r] ?? ''; }); count(); return; }
+      const x = e.target.closest('[data-x]');
+      if (!x) return;
+      if (x.dataset.x === '0') { close(); return; }
+      const { name, ...rules } = read();
+      close();
+      if (p) change(T('Regeln gespeichert'), () => { p.name = name || p.name; p.rules = rules; p.items = []; }, { redraw: true });
+      else { const np = { id: uid(), name: name || T('Automatische Playlist'), items: [], rules }; change(T('Playlist erstellt'), () => { lib.playlists.push(np); }); route('playlist', np.id); }
+    });
+    count();
+  }
+
+  // ---- 2.6: moving cover – the music video itself (the playing YouTube player, so always in sync) as the
+  // big player's background or in place of the cover; moved by CSS only (moving the iframe would reload it)
+  function bigVid() {
+    const box = root && $('.bm-yt', root), b = root && $('.bm-big', root);
+    if (!box || !b) return;
+    const mode = lib.settings.bigVideo || 'bg';
+    const on = bigOpen && ytActive() && mode !== 'off' && !box.hidden;
+    box.classList.toggle('bm-ytbig', on);
+    box.classList.toggle('bm-ytcov', on && mode === 'cover');
+    b.classList.toggle('vbg', on && mode === 'bg');
+    if (!on) { box.style.cssText = ''; return; }
+    let r = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    if (mode === 'cover') { const c = $('.bm-bigcover', b); if (!c) return; r = c.getBoundingClientRect(); }
+    const W = Math.max(r.width, r.height * 16 / 9);
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--vw:${W}px;--vh:${W * 9 / 16}px`;
+  }
+  addEventListener('resize', () => { if (typeof bigOpen !== 'undefined' && bigOpen) bigVid(); });
+
+  // ---- 2.6: sound that fits the genre (his own songs – YouTube plays in YouTube's player, no EQ there) ------
+  const GENRE_EQ = [[/hip.?hop|rap|trap|drill|reggaeton|r&b|rnb|soul|funk|afro/i, 'bass'], [/dance|electr|house|techno|edm|trance|dubstep|drum|bass music/i, 'electro'],
+    [/rock|metal|punk|grunge|alternative|indie/i, 'rock'], [/podcast|hörbuch|audiobook|spoken|comedy|talk/i, 'vocal'],
+    [/jazz|classical|klassik|acoustic|folk|singer|country|blues|ambient|piano|soundtrack/i, 'treble'], [/pop|schlager|latin|türk|turk|arab/i, 'pop']];
+  async function genreEq(s) {
+    const off = APP.web || !fx('eq') || lib.settings.genreEq === false || !s || !s.url || ytActive();
+    if (off) { if (eqAuto) { eqAuto = null; eqSend(); } genreEqPaint(); return; }
+    const url = s.url, x = byUrl(url) || { url, title: s.title || '', artist: s.artist || '' };
+    let pre = (lib.songEq || {})[url] || '', genre = (lib.meta.songs[url] || {}).genre || '';
+    if (!pre && !genre && x.title && !(lib.meta.songs[url] || {}).tried) {
+      try { const hit = await itunesSong(x); genre = (hit && hit.primaryGenreName) || ''; lib.meta.songs[url] = { ...(lib.meta.songs[url] || {}), album: (lib.meta.songs[url] || {}).album || (hit && hit.collectionName) || '', genre, tried: 1 }; persist(); } catch { /* offline */ }
+    }
+    if (!state || state.url !== url) return;
+    const mine = !!pre;
+    if (!pre) { const m = GENRE_EQ.find(([re]) => re.test(genre)); pre = m ? m[1] : ''; }
+    eqAuto = pre ? { url, pre, genre, mine } : null;
+    eqSend();
+    genreEqPaint();
+  }
+  function genreEqPaint() { const row = root && $('.bm-geq', root); if (row) genreEqRow(row.parentNode); }
+  function genreEqRow(box) {
+    let row = $('.bm-geq', box);
+    if (!row) {
+      box.insertAdjacentHTML('beforeend', '<div class="bm-geq"></div>');
+      row = $('.bm-geq', box);
+      row.addEventListener('change', (e) => { if (!e.target.matches('[data-geq]')) return; e.stopPropagation(); lib.settings.genreEq = e.target.checked; persist(); genreEq(state); });
+      row.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-geqp]'); if (!b || !state) return; e.stopPropagation();
+        lib.songEq = { ...(lib.songEq || {}) };
+        if (b.dataset.geqp) lib.songEq[state.url] = b.dataset.geqp; else delete lib.songEq[state.url];
+        persist(); toast(b.dataset.geqp ? T('Klang für diesen Song gemerkt') : T('Vergessen')); genreEq(state);
+      });
+    }
+    const s = lib.settings, x = state && state.has && !ytActive() && !APP.web ? (byUrl(state.url) || state) : null, mine = x && (lib.songEq || {})[x.url];
+    const a = x && eqAuto && eqAuto.url === x.url ? eqAuto : null;
+    row.innerHTML = `<label class="bm-sw"><span><b>${esc(T('Klang passend zum Genre'))}</b><small>${esc(T('Rap mehr Bass, Rock mehr Biss, Podcasts mehr Stimme – automatisch für jeden deiner eigenen Songs.'))}</small></span><input type="checkbox" data-geq ${s.genreEq !== false ? 'checked' : ''}><i></i></label>`
+      + (x ? `<p class="bm-hint">${IC.note} <b>${esc(x.title || '')}</b>${a ? ` · ${esc(a.genre || T('Genre unbekannt'))} → ${esc(T(EQ_NAMES[a.pre] || a.pre))}${a.mine ? ` (${esc(T('gemerkt'))})` : ''}` : ''}</p>
+        <div class="bm-moods"><small>${esc(T('Für diesen Song merken:'))}</small>${Object.keys(EQ_NAMES).map((k) => `<button class="bm-chip2${mine === k ? ' on' : ''}" data-geqp="${k}">${esc(T(EQ_NAMES[k]))}</button>`).join('')}${mine ? `<button class="bm-chip2" data-geqp="">${esc(T('Vergessen'))}</button>` : ''}</div>`
+        : `<p class="bm-hint">${esc(T('Spiel einen deiner eigenen Songs, um ihm einen eigenen Klang zu geben.'))}</p>`);
+  }
+
+  // ---- 2.6: tidy up the library – doubles, broken entries, blocked YouTube songs, missing covers -------------
+  const dupKey = (x) => `${norm(x.artist)}|${norm(String(x.title || '').replace(/\s*[([](feat|ft|with|prod|remaster|explicit|clean)[^)\]]*[)\]]/gi, '').replace(/\s+(feat|ft)\.?\s.*$/i, ''))}`;
+  function cleanScan() {
+    const all = allSongs(), groups = new Map();
+    for (const x of all) { if (x.live || !norm(x.title) || !norm(x.artist)) continue; const k = dupKey(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    const score = (x) => (isFile(x.url) ? 1e7 : 0) + (x.liked ? 1e6 : 0) + (lib.stats.plays[x.url] || 0) * 10 + lib.playlists.filter((p) => p.items.includes(x.url)).length;
+    const dups = [...groups.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => score(b) - score(a)));
+    const broken = [...new Set([...lib.likes, ...lib.playlists.flatMap((p) => p.items)])].filter((u) => !byUrl(u));
+    const blocked = all.filter((x) => { const v = ytId(x.url); return v && lib.ytbad[v] && !lib.ytalt[v]; });
+    const covers = all.filter((x) => !x.live && x.title && !(x.url in lib.covers) && (!x.art || /i\.ytimg\.com/.test(x.art)));
+    return { dups, broken, blocked, covers };
+  }
+  let cleanBusy = false;
+  function cleanupInto(box) {
+    const S = cleanScan(), nd = S.dups.reduce((a, g) => a + g.length - 1, 0);
+    const row = (k, n, label, sub, btn) => `<div class="bm-clrow"><span><b>${n}</b> ${esc(T(label))}<small>${esc(sub)}</small></span>${n ? `<button class="bm-btn sm" data-cl="${k}">${esc(T(btn))}</button>` : '<em>✓</em>'}</div>`;
+    box.innerHTML = row('dups', nd, 'doppelte Songs', S.dups.slice(0, 3).map((g) => `${g[0].artist} – ${g[0].title}`).join(' · ') || T('Keine'), 'Zusammenführen')
+      + row('broken', S.broken.length, 'kaputte Einträge', T('In Playlists oder Lieblingssongs, aber der Song ist weg'), 'Entfernen')
+      + (APP.web ? '' : row('blocked', S.blocked.length, 'gesperrte YouTube-Songs', T('Sucht eine Version, die in B Music laufen darf'), 'Reparieren'))
+      + row('covers', S.covers.length, 'ohne echtes Cover', T('Video-Standbild oder gar kein Bild – sucht das Albumcover'), 'Cover suchen')
+      + `<div class="bm-row"><button class="bm-btn acc" data-cl="all" ${nd + S.broken.length + S.blocked.length + S.covers.length ? '' : 'disabled'}>${IC.spark}<span>${esc(T('Alles aufräumen'))}</span></button></div><p class="bm-hint bm-clst"></p>`;
+    box.onclick = async (e) => {
+      const b = e.target.closest('[data-cl]'); if (!b || cleanBusy) return; e.stopPropagation();
+      const k = b.dataset.cl, st = $('.bm-clst', box), say = (t) => { if (st) st.textContent = t; };
+      cleanBusy = true;
+      try {
+        const T0 = cleanScan();
+        if (k === 'dups' || k === 'all') {
+          change(T('Doppelte zusammengeführt'), () => {
+            for (const [keep, ...rest] of T0.dups) for (const x of rest) {
+              for (const p of lib.playlists) if (p.items.includes(x.url)) p.items = [...new Set(p.items.map((u) => (u === x.url ? keep.url : u)))];
+              if (lib.likes.includes(x.url)) lib.likes = [...new Set(lib.likes.map((u) => (u === x.url ? keep.url : u)))];
+              lib.stats.plays[keep.url] = (lib.stats.plays[keep.url] || 0) + (lib.stats.plays[x.url] || 0);
+              if (isFile(x.url)) { if (!lib.hidden.includes(x.url)) lib.hidden.push(x.url); } else { delete lib.saved[x.url]; delete lib.added[x.url]; }
+            }
+          });
+        }
+        if (k === 'broken' || k === 'all') {
+          const bad = new Set(cleanScan().broken);
+          if (bad.size) change(T('Kaputte Einträge entfernt'), () => { lib.likes = lib.likes.filter((u) => !bad.has(u)); for (const p of lib.playlists) p.items = p.items.filter((u) => !bad.has(u)); });
+        }
+        if ((k === 'blocked' || k === 'all') && !APP.web) {
+          const list = T0.blocked.slice(0, 40); let n = 0;
+          for (const [i, x] of list.entries()) { say(T('Repariere {i} von {n} …', { i: i + 1, n: list.length })); const v = ytId(x.url); try { const alt = await ytAlt(x, v); if (alt) { lib.ytalt[v] = alt; n++; } } catch { /* none */ } }
+          persist(); toast(T('{n} Songs repariert', { n }));
+        }
+        if (k === 'covers' || k === 'all') {
+          const list = T0.covers.slice(0, 300); let n = 0;
+          for (const [i, x] of list.entries()) {
+            say(T('Suche Cover {i} von {n} …', { i: i + 1, n: list.length }));
+            let art = '', ok = false;
+            try { const hit = await itunesSong(x); ok = true; if (hit && hit.artworkUrl100) art = hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.'); } catch { await sleep(1500); }
+            if (ok) lib.covers[x.url] = art;  // '' = looked, no real cover (not tried again); a failed request is tried again next time
+            if (art) { n++; updateRows([x.url]); }
+            if (i % 20 === 19) persist();
+            await sleep(250);
+          }
+          persist(); toast(T('{n} echte Cover gefunden', { n }));
+        }
+      } finally { cleanBusy = false; }
+      cleanupInto(box);
+      const st2 = $('.bm-clst', box); if (st2) st2.textContent = T('Fertig');
+      if (['songs', 'likes', 'playlist', 'home'].includes(cur.view)) route(cur.view, cur.arg, true);
+    };
+  }
+  function cleanupCard(sec) { const b = sec(T('Bibliothek aufräumen'), '<div class="bm-clbox"></div>'); cleanupInto($('.bm-clbox', b)); }
+  function cleanupDialog() {
+    const d = el('div', 'bm-dialog');
+    d.innerHTML = `<div class="bm-card bm-rules"><h3>${esc(T('Bibliothek aufräumen'))}</h3><div class="bm-clbox"></div><div class="bm-row end"><button class="bm-btn" data-x="0">${esc(T('Schließen'))}</button></div></div>`;
+    root.append(d);
+    cleanupInto($('.bm-clbox', d));
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-x]')) { d.classList.add('out'); setTimeout(() => d.remove(), 180); } });
+    d.addEventListener('keydown', (e) => { if (e.key === 'Escape') d.remove(); });
+  }
+  const cleanBtn = () => { const b = el('button', 'bm-btn sm bm-cleanbtn'); b.innerHTML = `${IC.spark}<span>${esc(T('Aufräumen'))}</span>`; b.onclick = (e) => { e.stopPropagation(); cleanupDialog(); }; return b; };
+
+  // ---- 2.6 iPhone: swipe a song right = like, left = queue; songs that are a plain sound file can be kept offline
+  function swipeInit() {
+    let row = null, sx = 0, sy = 0, dx = 0, lock = 0;
+    const reset = (r) => { r.style.transition = 'transform .25s cubic-bezier(.2,1.4,.4,1)'; r.style.transform = ''; setTimeout(() => { r.style.transition = ''; r.classList.remove('sw-like', 'sw-queue'); }, 260); };
+    root.addEventListener('touchstart', (e) => { const r = e.target.closest('.bm-list .bm-song'); if (!r || e.touches.length > 1) { row = null; return; } row = r; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; lock = 0; }, { passive: true });
+    root.addEventListener('touchmove', (e) => {
+      if (!row) return;
+      const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+      if (!lock) { if (Math.abs(mx) > 14 && Math.abs(mx) > Math.abs(my) * 1.6) lock = 1; else if (Math.abs(my) > 10) lock = -1; }
+      if (lock !== 1) return;
+      dx = Math.max(-130, Math.min(130, mx));
+      row.style.transform = `translateX(${dx}px)`;
+      row.classList.toggle('sw-like', dx > 70);
+      row.classList.toggle('sw-queue', dx < -70);
+    }, { passive: true });
+    const end = () => {
+      if (!row) return;
+      const r = row; row = null; reset(r);
+      if (lock !== 1) return;
+      const box = r.closest('.bm-list'), x = box && box._list && box._list[+r.dataset.i];
+      if (!x) return;
+      if (dx > 70) toggleLike(x, $('.bm-lk', r));
+      else if (dx < -70) queueSong(x, 'enqueue');
+    };
+    root.addEventListener('touchend', end);
+    root.addEventListener('touchcancel', () => { if (row) { reset(row); row = null; } });
+  }
+  let offSet = new Set();
+  const offOk = (x) => APP.web && !x.live && /^https:\/\//.test(x.url || '');
+  async function offLoad() { try { offSet = new Set((await host('offlineList')).urls || []); } catch { /* no storage */ } }
+  async function offToggle(x) {
+    const on = !offSet.has(x.url);
+    if (on) toast(T('Wird gespeichert …'));
+    try {
+      await host('offline', { url: x.url, on });
+      if (on) offSet.add(x.url); else offSet.delete(x.url);
+      toast(on ? T('Offline gespeichert – läuft jetzt auch ohne Internet') : T('Offline-Kopie gelöscht'));
+    } catch { toast(T('Dieser Song lässt sich nicht offline speichern.')); }
   }
   function spotifyCard(sec) {
     const c = lib.sp && lib.sp.counts;
@@ -2584,16 +2824,20 @@ const BertoMusic = (() => {
   const EQ_PRE = { flat: [0, 0, 0, 0, 0], phones: [3, 1, -1, 2, 3], room: [2, 0, 0, 1, 3], bass: [7, 4, 0, 0, 1], rock: [4, 2, -1, 3, 4], pop: [-1, 2, 4, 2, -1], vocal: [-2, -1, 3, 4, 1], electro: [5, 3, 0, 2, 5], treble: [-1, 0, 0, 3, 6], night: [-3, -1, 1, 1, -2] };
   const EQ_NAMES = { flat: 'Neutral', bass: 'Bass-Boost', rock: 'Rock', pop: 'Pop', vocal: 'Stimme', electro: 'Electro', treble: 'Höhen', night: 'Nachts leise' };
   const EQ_HZ = ['60 Hz', '230 Hz', '910 Hz', '3,6 kHz', '12 kHz'];
-  function eqSend() { const s = lib.settings; mu('eq', { json: JSON.stringify({ on: !!(fx('eq') && s.eqOn), g: (s.eqG || [0, 0, 0, 0, 0]).map(Number) }) }).catch(() => {}); }
+  function eqSend() {
+    const s = lib.settings, a = eqAuto && state && state.url === eqAuto.url ? eqAuto : null;  // a song with its own sound: its genre / what he remembered
+    mu('eq', { json: JSON.stringify({ on: !!(fx('eq') && (a ? a.pre !== 'flat' : s.eqOn)), g: (a ? EQ_PRE[a.pre] || EQ_PRE.flat : s.eqG || [0, 0, 0, 0, 0]).map(Number) }) }).catch(() => {});
+  }
   function eqInto(sec) {
     const s = lib.settings, g = s.eqG || [0, 0, 0, 0, 0];
     const box = sec(T('Equalizer'), `<label class="bm-sw"><span><b>${esc(T('Equalizer an'))}</b><small>${esc(T('Wirkt auf deine eigenen Songs. YouTube-Songs laufen in YouTubes Player – dort geht kein Equalizer.'))}</small></span><input type="checkbox" data-eqon ${s.eqOn ? 'checked' : ''}><i></i></label>
       <div class="bm-moods">${Object.keys(EQ_PRE).map((k) => `<button class="bm-chip2${s.eqPre === k ? ' on' : ''}" data-eqpre="${k}">${esc(T(EQ_NAMES[k]))}</button>`).join('')}</div>
       <div class="bm-eq">${EQ_HZ.map((h, i) => `<label><output>${g[i] > 0 ? '+' : ''}${g[i]} dB</output><input type="range" min="-12" max="12" step="1" value="${g[i]}" data-eqb="${i}" orient="vertical"><small>${h}</small></label>`).join('')}</div>`);
     const paint = () => { const gg = lib.settings.eqG || [0, 0, 0, 0, 0]; $$('[data-eqb]', box).forEach((r) => { const i = +r.dataset.eqb; r.value = gg[i]; r.previousElementSibling.textContent = `${gg[i] > 0 ? '+' : ''}${gg[i]} dB`; }); $$('[data-eqpre]', box).forEach((b) => b.classList.toggle('on', b.dataset.eqpre === lib.settings.eqPre)); };
-    box.addEventListener('input', (e) => { const i = e.target.dataset.eqb; if (i == null) return; e.stopPropagation(); const gg = [...(lib.settings.eqG || [0, 0, 0, 0, 0])]; gg[+i] = +e.target.value; lib.settings.eqG = gg; lib.settings.eqPre = ''; lib.settings.eqOn = true; $('[data-eqon]', box).checked = true; paint(); eqSend(); persist(); });
+    box.addEventListener('input', (e) => { const i = e.target.dataset.eqb; if (i == null) return; e.stopPropagation(); const gg = [...(lib.settings.eqG || [0, 0, 0, 0, 0])]; gg[+i] = +e.target.value; lib.settings.eqG = gg; lib.settings.eqPre = ''; lib.settings.eqOn = true; $('[data-eqon]', box).checked = true; paint(); eqAuto = null; eqSend(); persist(); });
     box.addEventListener('change', (e) => { if (e.target.matches('[data-eqon]')) { e.stopPropagation(); lib.settings.eqOn = e.target.checked; eqSend(); persist(); } });
-    box.addEventListener('click', (e) => { const b = e.target.closest('[data-eqpre]'); if (!b) return; e.stopPropagation(); lib.settings.eqPre = b.dataset.eqpre; lib.settings.eqG = [...EQ_PRE[b.dataset.eqpre]]; lib.settings.eqOn = b.dataset.eqpre !== 'flat'; $('[data-eqon]', box).checked = lib.settings.eqOn; paint(); eqSend(); persist(); });
+    if (!APP.web) genreEqRow(box);
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-eqpre]'); if (!b) return; e.stopPropagation(); lib.settings.eqPre = b.dataset.eqpre; lib.settings.eqG = [...EQ_PRE[b.dataset.eqpre]]; lib.settings.eqOn = b.dataset.eqpre !== 'flat'; $('[data-eqon]', box).checked = lib.settings.eqOn; paint(); eqAuto = null; eqSend(); persist(); });
   }
 
   // ---- 11. one-click Spotify: the B-Look inside his Spotify reads his library and the songs of each list
@@ -2918,6 +3162,7 @@ const BertoMusic = (() => {
     if (k === 'autoHide') mu('autohide', { on: !!val }).catch(() => {});
     if (/^(coverTheme|fx|bigFog|norm|soundMode|sbSkip|smtc|lyrOverlay|djVoice|viz)/.test(k)) fxApply(k);
     if (/^bgFx/.test(k)) bgfxStart();
+    if (k === 'bigVideo') bigVid();
     if (k === 'barAlways') root.classList.toggle('bm-noplay', !val && !(state && state.has));
     if (k === 'ytVideo' && ytActive()) { const b = $('.bm-yt', root); b.classList.toggle('bm-ytvid', !!val); root.classList.toggle('bm-ytmode', !!val); }
     if (k === 'ytKey' && val) ytApi().catch(() => {});
@@ -3179,11 +3424,13 @@ const BertoMusic = (() => {
     try { if (/^https?:/.test(art)) src = (await mu('imgdata', { url: art })).src || ''; } catch { return; }
     if (!src || art !== lastCov) return;
     const img = new Image();
+    if (APP.web && /^https?:/.test(src)) img.crossOrigin = 'anonymous';  // the phone: only covers that allow reading their colours
     img.src = src;
     try { await img.decode(); } catch { return; }
     const c = document.createElement('canvas'); c.width = c.height = 16;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, 16, 16);
-    const d = g.getImageData(0, 0, 16, 16).data;
+    let d;
+    try { d = g.getImageData(0, 0, 16, 16).data; } catch { return; }
     let r = 0, gg = 0, b = 0, w = 0;
     for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx ? (mx - mn) / mx : 0, k = 0.05 + sat * sat * (mx / 255); r += d[i] * k; gg += d[i + 1] * k; b += d[i + 2] * k; w += k; }
     r /= w; gg /= w; b /= w;
@@ -3291,6 +3538,8 @@ const BertoMusic = (() => {
     flyCover();
     coverColor(art);
     if (before) djSay(title, artist);
+    genreEq(s);
+    bigVid();
   }
   // B Wallpapers right in Look: small, scrollable, all sites – a click makes it B Music's background
   function bwListInto(box) {
@@ -3385,6 +3634,7 @@ const BertoMusic = (() => {
         ${sw('coverTheme', T('Farbe aus dem Cover'), T('Akzent und Licht gleiten bei jedem Song zur Farbe des Covers'))}${sw('fxFly', T('Fliegende Cover'), T('Das Cover fliegt beim Abspielen in die Leiste'))}
         ${sw('fxTilt', T('3D-Karten'), T('Karten kippen zur Maus und glänzen'))}${sw('fxPulse', T('Beat-Puls'), T('Cover und Logo pulsieren im Bass'))}
         ${sw('fxEdge', T('Leuchtender Rand'), T('Der Fensterrand leuchtet in der Akzentfarbe'))}${sw('bigFog', T('Großer Player als Bühne'), T('Farbnebel und große Sound-Bar im großen Player'))}
+        <label class="bm-sw"><span><b>${esc(T('Bewegtes Cover'))}</b><small>${esc(T('Bei YouTube-Songs läuft das Musikvideo im großen Player mit'))}</small></span><select class="bm-sort" data-set="bigVideo">${[['bg', 'Als Hintergrund'], ['cover', 'Statt dem Cover'], ['off', 'Aus']].map(([k, l]) => `<option value="${k}"${(s.bigVideo || 'bg') === k ? ' selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>
         <h4>${esc(T('Sound'))}</h4>
         <label class="bm-sw"><span><b>${esc(T('Sound-Modus'))}</b></span><select class="bm-sort" data-set="soundMode">${[['normal', 'Normal'], ['bass', 'Bass Boost'], ['phones', 'Kopfhörer'], ['room', 'Raum / 3D'], ['night', 'Nacht']].map(([k, l]) => `<option value="${k}" ${(s.soundMode || 'normal') === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>
         ${sw('norm', T('Lautstärke-Ausgleich'), T('Jeder Song gleich laut (deine Dateien; YouTube gleicht selbst aus)'))}${sw('sbSkip', T('Intros & Outros überspringen'), T('Teile ohne Musik in Musikvideos (SponsorBlock)'))}
@@ -3572,6 +3822,7 @@ const BertoMusic = (() => {
       ...(opts.pl ? [{ label: T('Aus dieser Playlist entfernen'), icon: 'x', fn: () => change(T('Aus Playlist entfernt'), () => { opts.pl.items = opts.pl.items.filter((u) => u !== x.url); }, { redraw: true }) }] : []),
       ...(x.artist && !x.live ? [{ label: T('Zum Künstler'), icon: 'user', fn: () => route('artist', x.artist) }] : []),
       { label: T('Lyrics'), icon: 'lyrics', fn: () => openPanel('lyrics', x) },
+      ...(offOk(x) ? [{ label: offSet.has(x.url) ? T('Offline-Kopie löschen') : T('Offline speichern'), icon: 'down', fn: () => offToggle(x) }] : []),
       ...(fx('recs') && !x.live ? [{ label: T('Nicht mein Ding'), icon: 'x', fn: () => { ev('x', x); toast(T('Gemerkt – so etwas schlägt B Music seltener vor')); if (state && state.url === x.url) cmd({ action: 'next' }); } }] : []),
       '-',
       ...(inLib ? [{ label: T('Umbenennen …'), icon: 'edit', fn: () => renameSong(x) }, { label: T('Interpret ändern …'), icon: 'people', fn: () => reArtist(x) }, { label: T('Cover ändern …'), icon: 'disc', fn: () => pickCover(x) }] : []),
@@ -3626,6 +3877,7 @@ const BertoMusic = (() => {
     if (s2 && s2.via === 'like' && !lib.playlists.some((p) => p.items.includes(u))) { delete lib.saved[u]; delete lib.added[u]; }
   }
   function addTo(p, list) {
+    if (p.rules) { toast(T('Automatische Playlists füllen sich selbst – ändere ihre Regeln.')); return; }
     const add = list.filter((x) => !p.items.includes(x.url));
     if (!add.length) { toast(T('Ist schon drin')); return; }
     change(T('{n} zu „{p}“ hinzugefügt', { n: add.length, p: p.name }), () => { add.forEach((x) => { p.items.push(x.url); remember(x); }); }, { redraw: cur.view === 'playlist' && cur.arg === p.id });
@@ -3932,8 +4184,9 @@ const BertoMusic = (() => {
     wasPlaying = null;
     poll();
     if (state && state.has) showLyrics(curSong());
+    bigVid(); setTimeout(bigVid, 650);
   }
-  function closeBig() { const b = $('.bm-big', root); bigOpen = false; b.classList.remove('open'); setTimeout(() => { if (!bigOpen) { b.hidden = true; b.replaceChildren(); } }, 450); }
+  function closeBig() { const b = $('.bm-big', root); bigOpen = false; bigVid(); b.classList.remove('open'); setTimeout(() => { if (!bigOpen) { b.hidden = true; b.replaceChildren(); } }, 450); }
 
   // ---- YouTube: songs play in YouTube's own embedded player (allowed by YouTube; ripping is not). The video
   // stays visible bottom right, as YouTube requires; the bar's buttons drive it. "ytq:" songs (artist hits,
@@ -4140,6 +4393,7 @@ const BertoMusic = (() => {
     } else if (yt.ready) { yt.player.loadVideoById(vid); if (lib.settings.rate && lib.settings.rate !== 1) yt.player.setPlaybackRate(lib.settings.rate); }
     lastUrl = '';
     poll();
+    bigVid();
   }
   // the video may not play here (100 gone, 101/150 blocked outside YouTube, 2/5 broken): quietly another upload
   // of the same song – he never sees "only on YouTube"
@@ -4183,6 +4437,7 @@ const BertoMusic = (() => {
     ytPlay(yt.list, Math.max(0, n));
   }
   function ytStop(keepQueue = false) {
+    setTimeout(bigVid, 0);
     if (yt.player && yt.ready) yt.player.stopVideo();
     yt.i = -1;
     root.classList.remove('bm-ytmode');
@@ -4311,7 +4566,7 @@ const BertoMusic = (() => {
   }
   function listOf(go, id) {
     if (go === 'likes') return lib.likes.map(byUrl).filter(Boolean);
-    if (go === 'playlist') { const p = lib.playlists.find((x) => x.id === id); return p ? p.items.map(byUrl).filter(Boolean) : []; }
+    if (go === 'playlist') { const p = lib.playlists.find((x) => x.id === id); return p ? plItems(p) : []; }
     if (go === 'mix') { const m = allMixes().find((x) => x.id === id); return m ? m.songs : []; }
     if (go === 'album') return albumCache[id] || [];
     if (go === 'list') return id === 'recent' ? lib.recent.map(byUrl).filter(Boolean) : id === 'new' ? sorted(allSongs(), 'new', 1) : sorted(allSongs().filter((x) => lib.stats.plays[x.url]), 'plays', 1);
@@ -4490,7 +4745,7 @@ const BertoMusic = (() => {
         else { const pop = $('.bm-list', mainEl); if (pop && pop._list && pop._list.length) playList(pop._list, 0); }
       }
       else if (act === 'follow') { change(lib.follow.includes(id) ? T('Nicht mehr gefolgt') : T('Du folgst {a}', { a: id }), () => { if (lib.follow.includes(id)) lib.follow = lib.follow.filter((x) => x !== id); else lib.follow.push(id); }); a.textContent = lib.follow.includes(id) ? T('Folgst du') : T('Folgen'); }
-      else if (act === 'newpl') newPlaylist();
+      else if (act === 'newpl') menu(e, [{ label: T('Neue Playlist'), icon: 'plus', fn: () => newPlaylist() }, { label: T('Automatische Playlist …'), icon: 'spark', fn: () => ruleDialog() }]);
       else if (act === 'import') importLink(id);
       else if (act === 'importfiles') importFiles(id);
       else if (act === 'undo') doUndo();
@@ -4512,6 +4767,7 @@ const BertoMusic = (() => {
       else if (act === 'statsreset') { confirmBox(T('Statistik wirklich zurücksetzen?'), T('Zurücksetzen')).then((ok) => { if (ok) change(T('Statistik zurückgesetzt'), () => { lib.stats = JSON.parse(JSON.stringify(DEF.stats)); }, { redraw: true }); }); }
       else if (act === 'statsexport') { const u = URL.createObjectURL(new Blob([JSON.stringify(lib.stats, null, 1)], { type: 'application/json' })); Object.assign(el('a'), { href: u, download: `B Music Statistik ${today()}.json` }).click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
       else if (act === 'plmenu') { const p = lib.playlists.find((x) => x.id === id); if (p) plMenu(e, p); }
+      else if (act === 'plrules') { const p = lib.playlists.find((x) => x.id === id); if (p) ruleDialog(p); }
       else if (act === 'selplay') playList(selected(), 0);
       else if (act === 'selmenu') menu(e, plSub(selected()));
       else if (act === 'sellike') likeMany(selected());
@@ -4581,6 +4837,7 @@ const BertoMusic = (() => {
   }
   function plMenu(e, p) {
     menu(e, [
+      ...(p.rules ? [{ label: T('Regeln ändern …'), icon: 'spark', fn: () => ruleDialog(p) }] : []),
       { label: T('Umbenennen …'), icon: 'edit', fn: () => renamePlaylist(p) },
       { label: T('Beschreibung …'), icon: 'info', fn: async () => { const d = await ask(T('Beschreibung'), p.desc || ''); if (d != null) change(T('Beschreibung geändert'), () => { p.desc = d; }, { redraw: true }); } },
       { label: T('Cover ändern …'), icon: 'disc', fn: () => { const inp = Object.assign(el('input'), { type: 'file', accept: 'image/*' }); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const img = await createImageBitmap(f); const sd = Math.min(img.width, img.height), c = Object.assign(document.createElement('canvas'), { width: 400, height: 400 }); c.getContext('2d').drawImage(img, (img.width - sd) / 2, (img.height - sd) / 2, sd, sd, 0, 0, 400, 400); const data = c.toDataURL('image/jpeg', 0.88); change(T('Cover geändert'), () => { p.cover = data; }, { redraw: true }); }; inp.click(); } },

@@ -981,3 +981,26 @@ em.smart { color: #ffd166 !important; }
 /* the phone's tab bar, drawer scrim and menu button exist only in the web app (web\mobile.css) */
 .bm-tabs, .bm-scrim, .bm-menubtn { display: none; }
 
+
+/* 2.6: moving cover – the playing music video behind / in the big player */
+.bm .bm-yt.bm-ytbig { position: fixed; right: auto; bottom: auto; z-index: 79; opacity: 1; pointer-events: none; overflow: hidden; border-radius: 0; background: #000; box-shadow: none; }
+.bm .bm-yt.bm-ytbig .bm-ytbar { display: none; }
+.bm .bm-yt.bm-ytbig iframe, .bm .bm-yt.bm-ytbig .bm-ytframe { position: absolute; left: 50%; top: 50%; width: var(--vw); height: var(--vh); transform: translate(-50%, -50%); }
+.bm .bm-yt.bm-ytbig:not(.bm-ytcov)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7, 6, 15, .72), rgba(7, 6, 15, .5) 45%, rgba(7, 6, 15, .78)), linear-gradient(rgba(7, 6, 15, .25), rgba(7, 6, 15, .7)); }
+.bm .bm-yt.bm-ytcov { z-index: 81; border-radius: 18px; box-shadow: 0 34px 90px rgba(0, 0, 0, .6); }
+.bm-big.vbg { background: transparent; }
+.bm-big.vbg .bm-bigbg { opacity: 0; }
+/* 2.6: automatic playlists, tidy-up */
+.bm-rules { width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
+.bm-rules .bm-sw { gap: 14px; }
+.bm-rnum { width: 96px; text-align: right; }
+.bm-rules .bm-moods { margin: 4px 0 10px; }
+.bm-clrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.bm-clrow > span { display: grid; gap: 2px; min-width: 0; }
+.bm-clrow > span small { opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-clrow em { color: #5fd08a; font-style: normal; font-weight: 700; padding-right: 8px; }
+.bm-geq { margin-top: 12px; }
+.bm-geq .bm-hint svg { width: 14px; height: 14px; vertical-align: -2px; }
+/* 2.6 phone: swipe a song */
+.bm-song.sw-like { background: color-mix(in srgb, #ff4d8d 26%, transparent); box-shadow: inset 4px 0 0 #ff4d8d; }
+.bm-song.sw-queue { background: color-mix(in srgb, var(--bm-acc) 26%, transparent); box-shadow: inset -4px 0 0 var(--bm-acc); }
